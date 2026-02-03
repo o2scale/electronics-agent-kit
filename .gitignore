@@ -51,6 +51,15 @@ output/
 build/
 dist/
 
+# Node.js
+node_modules/
+*.tsbuildinfo
+
+# Package manager
+package-lock.json
+yarn.lock
+pnpm-lock.yaml
+
 # Logs
 *.log
 npm-debug.log*
