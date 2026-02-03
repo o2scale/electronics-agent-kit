@@ -10,9 +10,10 @@ import { pcb } from './pcb';
 import { library } from './library';
 import * as templates from './templates';
 import { pcbLayout } from './pcb-layout';
+import { manufacturing } from './manufacturing';
 
 // Extension version
-const VERSION = '0.3.0';
+const VERSION = '0.4.0';
 
 /**
  * Extension activation - called when EasyEDA Pro loads the extension
@@ -73,6 +74,11 @@ export { templates };
  * PCB layout utilities
  */
 export { pcbLayout };
+
+/**
+ * Manufacturing export and validation
+ */
+export { manufacturing };
 
 // ============================================================================
 // QUICK COMMANDS - For interactive use
@@ -172,7 +178,11 @@ export function showStatus(): void {
     `- quickSetup2Layer()\n` +
     `- quickSetup4Layer()\n` +
     `- autoPlaceComponents()\n` +
-    `- runDRC()`,
+    `- runDRC()\n\n` +
+    `Manufacturing Commands:\n` +
+    `- exportJlcpcbPackage(name)\n` +
+    `- validateForManufacturing()\n` +
+    `- exportGerber() / exportBom() / exportCpl()`,
     'EAK Status'
   );
 }
@@ -284,5 +294,72 @@ export async function placeTemplate(
     eda.sys_Log.info(`Template placed: ${result.componentIds.length} components`);
   } else {
     eda.sys_Log.error(`Failed: ${result.errors.join(', ')}`);
+  }
+}
+
+// ============================================================================
+// MANUFACTURING COMMANDS
+// ============================================================================
+
+/**
+ * Export complete JLCPCB manufacturing package
+ * Generates Gerber, BOM, and CPL files ready for upload
+ * 
+ * @param projectName - Name for output files
+ */
+export async function exportJlcpcbPackage(projectName: string): Promise<void> {
+  const result = await manufacturing.exportJlcpcbPackage(projectName);
+  
+  if (result.success) {
+    eda.sys_Log.info('JLCPCB package exported successfully');
+  } else {
+    eda.sys_Log.error(`Export failed: ${result.messages.join(', ')}`);
+  }
+}
+
+/**
+ * Validate design for manufacturing
+ * Checks trace widths, clearances, via sizes, etc.
+ */
+export async function validateForManufacturing(): Promise<boolean> {
+  return manufacturing.quickValidate();
+}
+
+/**
+ * Export Gerber files
+ */
+export async function exportGerber(): Promise<void> {
+  const file = await manufacturing.exportGerber();
+  if (file) {
+    await eda.sys_FileSystem.saveFile(file, 'gerber.zip');
+    eda.sys_Log.info('Gerber files exported');
+  } else {
+    eda.sys_Log.error('Failed to export Gerber');
+  }
+}
+
+/**
+ * Export BOM file
+ */
+export async function exportBom(): Promise<void> {
+  const file = await manufacturing.exportBom();
+  if (file) {
+    await eda.sys_FileSystem.saveFile(file, 'bom.csv');
+    eda.sys_Log.info('BOM exported');
+  } else {
+    eda.sys_Log.error('Failed to export BOM');
+  }
+}
+
+/**
+ * Export CPL (Pick and Place) file
+ */
+export async function exportCpl(): Promise<void> {
+  const file = await manufacturing.exportCpl();
+  if (file) {
+    await eda.sys_FileSystem.saveFile(file, 'cpl.csv');
+    eda.sys_Log.info('CPL exported');
+  } else {
+    eda.sys_Log.error('Failed to export CPL');
   }
 }
