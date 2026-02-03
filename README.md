@@ -211,3 +211,4 @@ MIT License - see [LICENSE](LICENSE) for details.
 ---
 
 Built with AI for electronics engineers.
+# electronics-agent-kit
