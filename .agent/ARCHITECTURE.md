@@ -6,22 +6,111 @@
 
 The Electronics Agent Kit brings Antigravity-style agentic development to electronics engineering. It provides specialized agents, skills, and workflows for KiCad-based hardware design and PlatformIO-based firmware development.
 
+---
+
+## Current Capabilities (Honest Assessment)
+
+### What Works NOW
+
+| Capability | Status | How |
+|------------|--------|-----|
+| DRC/ERC validation | READY | kicad-cli |
+| Gerber/BOM/netlist export | READY | kicad-cli |
+| Read existing schematics | READY | File parsing |
+| Read existing PCBs | READY | File parsing |
+| Firmware development | READY | PlatformIO |
+| Component selection advice | READY | Agent knowledge |
+
+### What Needs Development
+
+| Capability | Status | Blocker |
+|------------|--------|---------|
+| PCB modification via API | IN PROGRESS | Protobuf API (80% ready) |
+| Schematic modification via API | BLOCKED | Protobuf API (20% ready) |
+| Schematic generation from scratch | RESEARCH | LLM spatial reasoning limits |
+| Live KiCad sync | IN PROGRESS | Protobuf client needed |
+
+### The Hard Problem: Schematic Generation
+
+```
+┌─────────────────────────────────────────────────────────────────┐
+│                 WHY SCHEMATIC GENERATION IS HARD                 │
+├─────────────────────────────────────────────────────────────────┤
+│                                                                  │
+│  LLMs struggle with spatial/visual reasoning:                   │
+│                                                                  │
+│  1. Component placement needs visual conventions                 │
+│     - Inputs on left, outputs on right                          │
+│     - Power rails at top/bottom                                  │
+│     - Logical grouping of related components                    │
+│                                                                  │
+│  2. Wires need orthogonal routing                               │
+│     - 90-degree angles only                                      │
+│     - Avoid crossings where possible                            │
+│     - Junctions must be explicit                                │
+│                                                                  │
+│  3. Thousands of component symbols                              │
+│     - Each with unique pin arrangements                          │
+│     - Multiple footprint options                                 │
+│     - Orientation matters                                        │
+│                                                                  │
+│  Current approach options:                                       │
+│  A) Fine-tune LLM on 10,000+ schematic examples                 │
+│  B) Contribute to KiCad schematic API (upstream)                │
+│  C) Template-based assembly (hybrid approach)                   │
+│                                                                  │
+│  See: docs/ROADMAP.md for development plan                      │
+│                                                                  │
+└─────────────────────────────────────────────────────────────────┘
+```
+
+---
+
+## Integration Architecture
+
+### Three-Layer Approach
+
+```
+┌─────────────────────────────────────────────────────────────────┐
+│                    Electronics Agent Kit                         │
+├─────────────────────────────────────────────────────────────────┤
+│                                                                  │
+│  ┌────────────────────────────────────────────────────────────┐ │
+│  │           Layer 1: kicad-cli (Validation/Export)           │ │
+│  │                                                            │ │
+│  │  Status: PRODUCTION READY                                  │ │
+│  │  • DRC/ERC validation                                      │ │
+│  │  • Export: Gerber, BOM, Netlist, PDF, 3D                  │ │
+│  │  • Format upgrades                                         │ │
+│  │  • Automation/CI workflows                                 │ │
+│  └────────────────────────────────────────────────────────────┘ │
+│                                                                  │
+│  ┌────────────────────────────────────────────────────────────┐ │
+│  │           Layer 2: Protobuf IPC API (Live Control)         │ │
+│  │                                                            │ │
+│  │  Status: PCB 80% ready, Schematic 20% ready                │ │
+│  │  • PCB: Item CRUD, zones, vias, nets ✓                    │ │
+│  │  • Schematic: Queries only, no modifications ✗            │ │
+│  │  • Requires: KiCad 8.x running                            │ │
+│  │  • Socket: /tmp/kicad/api.sock                            │ │
+│  └────────────────────────────────────────────────────────────┘ │
+│                                                                  │
+│  ┌────────────────────────────────────────────────────────────┐ │
+│  │           Layer 3: File Manipulation (Offline)             │ │
+│  │                                                            │ │
+│  │  Status: READING works, WRITING is experimental           │ │
+│  │  • Parse .kicad_sch / .kicad_pcb (S-expression)           │ │
+│  │  • Works offline, no KiCad needed                         │ │
+│  │  • Best for: Analysis, extraction, simple patches         │ │
+│  │  • Risky for: Complex generation from scratch             │ │
+│  └────────────────────────────────────────────────────────────┘ │
+│                                                                  │
+└─────────────────────────────────────────────────────────────────┘
+```
+
+---
+
 ## Design Philosophy
-
-### CLI-First, Not API-First
-
-After analyzing KiCad's architecture, we chose a CLI-first approach:
-
-| Approach | Use Case |
-|----------|----------|
-| **kicad-cli** | DRC/ERC validation, exports (Gerber, BOM, netlist, PDF, 3D) |
-| **File parsing** | Reading/modifying designs (S-expression format) |
-| **Protobuf API** | Optional future addition (still experimental in KiCad) |
-
-**Rationale:**
-- kicad-cli is stable and complete for validation/export
-- KiCad files are S-expressions - easy to parse and generate
-- Protobuf API is incomplete (especially schematic) and only 2 years old
 
 ### Agent Specialization
 
