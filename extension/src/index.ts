@@ -8,9 +8,10 @@
 import { schematic } from './schematic';
 import { pcb } from './pcb';
 import { library } from './library';
+import * as templates from './templates';
 
 // Extension version
-const VERSION = '0.1.0';
+const VERSION = '0.2.0';
 
 /**
  * Extension activation - called when EasyEDA Pro loads the extension
@@ -61,6 +62,11 @@ export { pcb };
  * Library/component search
  */
 export { library };
+
+/**
+ * Template system for subcircuit assembly
+ */
+export { templates };
 
 // ============================================================================
 // QUICK COMMANDS - For interactive use
@@ -147,13 +153,17 @@ export async function runDRC(): Promise<void> {
 export function showStatus(): void {
   eda.sys_Dialog.showInformationMessage(
     `Electronics Agent Kit v${VERSION}\n\n` +
-    `Available functions:\n` +
+    `Basic Commands:\n` +
     `- placeComponentByLCSC(lcsc, x, y)\n` +
     `- placePowerSymbol(type, net, x, y)\n` +
     `- placeWire(points, net)\n` +
     `- searchComponents(keyword)\n` +
-    `- runERC()\n` +
-    `- runDRC()`,
+    `- runERC() / runDRC()\n\n` +
+    `Template Commands:\n` +
+    `- listTemplates()\n` +
+    `- placeTemplate(id, x, y)\n` +
+    `- createESP32DevBoard()\n` +
+    `- createMinimalBlinky()`,
     'EAK Status'
   );
 }
@@ -212,5 +222,58 @@ export async function createExampleCircuit(): Promise<void> {
     
   } catch (error) {
     eda.sys_Log.error(`Error creating example: ${error}`);
+  }
+}
+
+// ============================================================================
+// TEMPLATE-BASED EXAMPLES
+// ============================================================================
+
+/**
+ * Create ESP32 dev board using template system
+ * 
+ * This assembles a complete dev board from subcircuit templates:
+ * - USB-C power input
+ * - 3.3V LDO regulator  
+ * - ESP32-S3 with support circuits
+ * - Status LED
+ * - Boot button
+ * - I2C connector
+ */
+export async function createESP32DevBoard(): Promise<void> {
+  return templates.createESP32DevBoard();
+}
+
+/**
+ * Create minimal blinky circuit using templates
+ */
+export async function createMinimalBlinky(): Promise<void> {
+  return templates.createMinimalBlinky();
+}
+
+/**
+ * Show available templates
+ */
+export function listTemplates(): void {
+  templates.logTemplates();
+}
+
+/**
+ * Place a single template
+ * @param templateId - Template ID (use listTemplates() to see options)
+ * @param x - X position
+ * @param y - Y position
+ */
+export async function placeTemplate(
+  templateId: string,
+  x: number,
+  y: number
+): Promise<void> {
+  const result = await templates.placeTemplate(templateId, x, y);
+  
+  if (result.success) {
+    eda.sys_Log.info(`Template placed: ${result.componentIds.length} components`);
+  } else {
+    eda.sys_Log.error(`Failed: ${result.errors.join(', ')}`);
   }
 }
