@@ -9,9 +9,10 @@ import { schematic } from './schematic';
 import { pcb } from './pcb';
 import { library } from './library';
 import * as templates from './templates';
+import { pcbLayout } from './pcb-layout';
 
 // Extension version
-const VERSION = '0.2.0';
+const VERSION = '0.3.0';
 
 /**
  * Extension activation - called when EasyEDA Pro loads the extension
@@ -67,6 +68,11 @@ export { library };
  * Template system for subcircuit assembly
  */
 export { templates };
+
+/**
+ * PCB layout utilities
+ */
+export { pcbLayout };
 
 // ============================================================================
 // QUICK COMMANDS - For interactive use
@@ -153,17 +159,20 @@ export async function runDRC(): Promise<void> {
 export function showStatus(): void {
   eda.sys_Dialog.showInformationMessage(
     `Electronics Agent Kit v${VERSION}\n\n` +
-    `Basic Commands:\n` +
+    `Schematic Commands:\n` +
     `- placeComponentByLCSC(lcsc, x, y)\n` +
     `- placePowerSymbol(type, net, x, y)\n` +
     `- placeWire(points, net)\n` +
-    `- searchComponents(keyword)\n` +
-    `- runERC() / runDRC()\n\n` +
+    `- runERC()\n\n` +
     `Template Commands:\n` +
     `- listTemplates()\n` +
     `- placeTemplate(id, x, y)\n` +
-    `- createESP32DevBoard()\n` +
-    `- createMinimalBlinky()`,
+    `- createESP32DevBoard()\n\n` +
+    `PCB Layout Commands:\n` +
+    `- quickSetup2Layer()\n` +
+    `- quickSetup4Layer()\n` +
+    `- autoPlaceComponents()\n` +
+    `- runDRC()`,
     'EAK Status'
   );
 }
