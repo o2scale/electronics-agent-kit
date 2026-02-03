@@ -11,9 +11,10 @@ import { library } from './library';
 import * as templates from './templates';
 import { pcbLayout } from './pcb-layout';
 import { manufacturing } from './manufacturing';
+import { examples } from './examples';
 
 // Extension version
-const VERSION = '0.4.0';
+const VERSION = '0.5.0';
 
 /**
  * Extension activation - called when EasyEDA Pro loads the extension
@@ -79,6 +80,11 @@ export { pcbLayout };
  * Manufacturing export and validation
  */
 export { manufacturing };
+
+/**
+ * Complete project examples
+ */
+export { examples };
 
 // ============================================================================
 // QUICK COMMANDS - For interactive use
