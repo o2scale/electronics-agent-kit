@@ -1,5 +1,5 @@
 ---
-description: Run DRC and ERC validation on KiCad project. Checks schematic for electrical errors and PCB for design rule violations.
+description: Run DRC and ERC validation on EasyEDA Pro project. Checks schematic for electrical errors and PCB for design rule violations.
 ---
 
 # /verify - Run DRC/ERC Validation
@@ -10,41 +10,57 @@ $ARGUMENTS
 
 ## Task
 
-This command runs comprehensive validation on a KiCad project.
+This command runs comprehensive validation on an EasyEDA Pro project.
 
 ### Steps:
 
 1. **Locate Project**
-   - Find .kicad_sch and .kicad_pcb files
-   - Verify files exist and are readable
+   - Get current project info from EasyEDA Pro
+   - Identify schematic(s) and PCB(s)
 
 2. **Run ERC (Electrical Rules Check)**
-   ```bash
-   kicad-cli sch erc \
-     --output reports/erc-report.rpt \
-     --severity-all \
-     --exit-code-violations \
-     project.kicad_sch
+
+   ```typescript
+   // Run ERC in EasyEDA Pro
+   const ercResults = await eda.sch_Drc.runDrc();
+   const errors = await eda.sch_Drc.getDrcResults();
+   
+   // Analyze results
+   const criticalErrors = errors.filter(e => e.severity === 'error');
+   const warnings = errors.filter(e => e.severity === 'warning');
+   
+   console.log(`ERC: ${criticalErrors.length} errors, ${warnings.length} warnings`);
    ```
 
 3. **Run DRC (Design Rules Check)**
-   ```bash
-   kicad-cli pcb drc \
-     --output reports/drc-report.rpt \
-     --severity-all \
-     --exit-code-violations \
-     project.kicad_pcb
+
+   ```typescript
+   // Run DRC in EasyEDA Pro
+   const drcResults = await eda.pcb_Drc.runDrc();
+   
+   // DRC validates against JLCPCB manufacturing rules
    ```
 
-4. **Parse Results**
-   - Count errors and warnings
-   - Categorize issues by type
-   - Identify critical vs minor issues
+4. **Verify BOM Completeness**
+
+   ```typescript
+   // Check all components have LCSC part numbers
+   const components = await eda.sch_PrimitiveComponent.getAll();
+   
+   const missingLcsc = components.filter(c => 
+     c.componentType === 'part' && !c.supplierId
+   );
+   
+   if (missingLcsc.length > 0) {
+     console.warn(`${missingLcsc.length} components missing LCSC part numbers`);
+   }
+   ```
 
 5. **Report Summary**
    - Display error/warning counts
    - List critical issues
    - Suggest fixes for common problems
+   - Flag missing LCSC part numbers
 
 6. **Fix Assistance (Optional)**
    - If `--fix` flag provided
@@ -57,9 +73,9 @@ This command runs comprehensive validation on a KiCad project.
 
 ```
 /verify                       # Verify current project
-/verify hardware/project      # Verify specific project
 /verify --erc-only            # Only run ERC
 /verify --drc-only            # Only run DRC
+/verify --bom                 # Also check BOM completeness
 /verify --fix                 # Attempt to fix issues
 ```
 
@@ -67,20 +83,24 @@ This command runs comprehensive validation on a KiCad project.
 
 ## Common ERC Errors and Fixes
 
-| Error | Automatic Fix |
-|-------|---------------|
-| Unconnected input pin | Add no-connect flag |
-| Power pin not driven | Verify power symbol placement |
-| Different net connected | Manual review required |
+| Error | Cause | Fix |
+|-------|-------|-----|
+| Pin not connected | Floating input | Connect or mark NC |
+| Power pin not driven | Missing power symbol | Add VCC/GND NetFlag |
+| Conflicting drivers | Multiple outputs shorted | Check schematic logic |
+| Undriven input | No signal source | Add driver or pull-up/down |
+| Net conflict | Accidental short | Fix wiring |
 
 ## Common DRC Errors and Fixes
 
-| Error | Automatic Fix |
-|-------|---------------|
-| Clearance violation | Adjust trace routing |
-| Track width violation | Increase trace width |
-| Unconnected items | Complete routing |
-| Silkscreen on pad | Move silkscreen |
+| Error | Cause | Fix |
+|-------|-------|-----|
+| Clearance violation | Traces too close | Increase spacing or reroute |
+| Track width violation | Trace too narrow | Increase trace width |
+| Via size violation | Via too small | Use larger via |
+| Unconnected items | Missing routes | Complete routing |
+| Silkscreen overlap | Text on pads | Move silkscreen elements |
+| Board outline open | Outline not closed | Close the Edge.Cuts path |
 
 ---
 
@@ -91,23 +111,56 @@ This command runs comprehensive validation on a KiCad project.
 Errors:   2
 Warnings: 5
 
-[ERROR] Pin U1.3 (VCC) not connected
-[ERROR] Net conflict: GND and GPIO0 shorted
+[ERROR] Pin U1.VCC not connected - power pin without supply
+[ERROR] Net conflict: GND and GPIO0 shorted at (1500, 1200)
 [WARN]  Input pin R1.1 not driven
 ...
 
 === DRC Results ===
-Errors:   1
+Errors:   1  
 Warnings: 3
 
 [ERROR] Clearance violation at (45.2, 67.8): 0.08mm < 0.15mm minimum
 [WARN]  Silkscreen overlaps pad at U1
 ...
 
+=== BOM Verification ===
+Components: 25
+Missing LCSC: 2
+  - U3 (ESP32-WROVER) - needs LCSC part number
+  - J1 (Custom Header) - needs LCSC part number
+
 === Summary ===
-Total: 3 errors, 8 warnings
+Total: 3 errors, 8 warnings, 2 BOM issues
 Status: FAILED - Fix errors before manufacturing
 ```
+
+---
+
+## Pre-Manufacturing Checklist
+
+Before running `/manufacture`, ensure:
+
+- [ ] ERC passes (0 errors)
+- [ ] DRC passes (0 errors)
+- [ ] All components have LCSC part numbers
+- [ ] All LCSC parts are in stock
+- [ ] Board outline is closed
+- [ ] Fiducials present (for SMT assembly)
+
+---
+
+## JLCPCB Validation
+
+EasyEDA Pro validates against JLCPCB capabilities:
+
+| Rule | Standard | Minimum (Extra Cost) |
+|------|----------|---------------------|
+| Trace width | 0.15mm | 0.09mm |
+| Trace spacing | 0.15mm | 0.09mm |
+| Via drill | 0.3mm | 0.15mm |
+| Via diameter | 0.6mm | 0.4mm |
+| Hole-to-hole | 0.5mm | 0.25mm |
 
 ---
 
@@ -116,3 +169,4 @@ Status: FAILED - Fix errors before manufacturing
 - `verification-agent` - Runs checks and interprets results
 - `schematic-agent` - For ERC fix suggestions
 - `pcb-agent` - For DRC fix suggestions
+- `bom-agent` - For LCSC part verification

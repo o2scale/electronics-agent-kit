@@ -1,5 +1,5 @@
 ---
-description: Create a new electronics project with KiCad and optional firmware. Sets up directory structure, initializes KiCad project, and optionally creates PlatformIO firmware project.
+description: Create a new electronics project in EasyEDA Pro with optional firmware. Creates project in cloud or local workspace with schematic, PCB, and optional PlatformIO firmware.
 ---
 
 # /new-project - Create Electronics Project
@@ -20,44 +20,50 @@ This command creates a new electronics project with proper structure.
    - MCU platform (if firmware)
    - Project type (prototype, production)
 
-2. **Create Directory Structure**
+2. **Create EasyEDA Pro Project**
+
+   Using the EasyEDA Pro Extension API:
+
+   ```typescript
+   // Create project in EasyEDA Pro
+   const projectUuid = await eda.dmt_Project.createProject(
+     'Project Name',           // friendly name
+     'project-name',           // project name (slug)
+     undefined,                // teamUuid (personal)
+     undefined,                // folderUuid
+     'Project description'     // description
+   );
+
+   // Create schematic
+   const schematicUuid = await eda.dmt_Schematic.createSchematic(
+     'Main Board'              // board name
+   );
+
+   // Create first schematic page
+   const pageUuid = await eda.dmt_Schematic.createSchematicPage(schematicUuid);
+
+   // Create PCB (linked to schematic via board name)
+   const pcbUuid = await eda.dmt_Pcb.createPcb('Main Board');
+
+   // Open schematic in editor
+   await eda.dmt_EditorControl.openDocument(schematicUuid);
+   ```
+
+3. **Local Firmware Directory (Optional)**
+
+   If firmware is requested, create local directory structure:
 
    ```
-   project-name/
-   ├── hardware/
-   │   ├── project-name.kicad_pro
-   │   ├── project-name.kicad_sch
-   │   ├── project-name.kicad_pcb
-   │   ├── symbols/           # Project-specific symbols
-   │   ├── footprints/        # Project-specific footprints
-   │   └── 3dmodels/          # 3D models
-   ├── firmware/              # If firmware requested
-   │   ├── platformio.ini
-   │   ├── src/
-   │   │   └── main.cpp
-   │   ├── include/
-   │   ├── lib/
-   │   └── test/
-   ├── docs/
-   │   └── README.md
-   ├── output/                # Manufacturing outputs
-   │   ├── gerbers/
-   │   ├── bom/
-   │   └── assembly/
-   └── .gitignore
+   project-name-firmware/
+   ├── platformio.ini
+   ├── src/
+   │   └── main.cpp
+   ├── include/
+   ├── lib/
+   └── test/
    ```
 
-3. **Initialize KiCad Project**
-   - Create minimal .kicad_pro file
-   - Create empty schematic with title block
-   - Create empty PCB with design rules
-
-4. **Initialize Firmware (Optional)**
-   - Create platformio.ini for selected platform
-   - Create main.cpp template
-   - Add common libraries
-
-5. **Create Documentation**
+4. **Create Documentation**
    - Project README with structure overview
    - Add .gitignore for build artifacts
 
@@ -74,67 +80,123 @@ This command creates a new electronics project with proper structure.
 
 ---
 
-## Templates
+## EasyEDA Pro Project Structure
 
-### KiCad Project File (.kicad_pro)
+Projects in EasyEDA Pro are cloud-based:
 
-```json
-{
-  "meta": {
-    "filename": "project.kicad_pro",
-    "version": 1
-  },
-  "project": {
-    "name": "project-name"
-  }
-}
+```
+EasyEDA Pro Project (Cloud)
+├── Schematic(s)
+│   ├── Page 1
+│   ├── Page 2 (if hierarchical)
+│   └── ...
+├── PCB(s)
+│   └── Main Board
+└── Symbol/Footprint Libraries (optional)
 ```
 
-### Minimal Schematic (.kicad_sch)
+Local companion files:
 
-```lisp
-(kicad_sch
-  (version 20231120)
-  (generator "eeschema")
-  (generator_version "8.0")
-  (uuid "...")
-  (paper "A4")
-  (title_block
-    (title "Project Name")
-    (date "YYYY-MM-DD")
-    (rev "0.1")
-  )
-  (lib_symbols)
-)
+```
+project-name/
+├── firmware/              # If firmware requested
+│   ├── platformio.ini
+│   ├── src/
+│   │   └── main.cpp
+│   ├── include/
+│   ├── lib/
+│   └── test/
+├── docs/
+│   └── README.md
+└── .gitignore
 ```
 
-### Minimal PCB (.kicad_pcb)
+---
 
-```lisp
-(kicad_pcb
-  (version 20231014)
-  (generator "pcbnew")
-  (generator_version "8.0")
-  (general
-    (thickness 1.6)
-  )
-  (paper "A4")
-  (layers
-    (0 "F.Cu" signal)
-    (31 "B.Cu" signal)
-    (32 "B.Adhes" user "B.Adhesive")
-    ...
-  )
-  (setup
-    (pad_to_mask_clearance 0.1)
-  )
-)
+## Project Templates
+
+### Basic MCU Project
+
+```typescript
+// 1. Create project
+const project = await eda.dmt_Project.createProject('My Project');
+
+// 2. Create schematic and PCB
+const sch = await eda.dmt_Schematic.createSchematic('Main');
+const pcb = await eda.dmt_Pcb.createPcb('Main');
+
+// 3. Open schematic
+await eda.dmt_EditorControl.openDocument(sch);
+
+// 4. Add initial components
+const mcu = await eda.lib_Device.search('ESP32-S3-WROOM');
+await eda.sch_PrimitiveComponent.create(
+  { libraryUuid: mcu[0].libraryUuid, uuid: mcu[0].uuid },
+  2000, 1500
+);
+
+// 5. Add power symbols
+await eda.sch_PrimitiveComponent.createNetFlag('Power', '3V3', 1500, 1000);
+await eda.sch_PrimitiveComponent.createNetFlag('Ground', 'GND', 1500, 2000);
+```
+
+### Power Supply Project
+
+```typescript
+// USB-C input with 3.3V LDO output
+const usbc = await eda.lib_Device.search('USB-C-16P');
+const ldo = await eda.lib_Device.search('AMS1117-3.3');
+// ... place and connect
+```
+
+---
+
+## PlatformIO Configuration
+
+### ESP32
+
+```ini
+[env:esp32]
+platform = espressif32
+board = esp32-s3-devkitc-1
+framework = arduino
+
+monitor_speed = 115200
+
+lib_deps = 
+    ; Add libraries here
+```
+
+### STM32
+
+```ini
+[env:stm32]
+platform = ststm32
+board = bluepill_f103c8
+framework = arduino
+
+upload_protocol = stlink
+
+lib_deps =
+    ; Add libraries here
+```
+
+### RP2040
+
+```ini
+[env:pico]
+platform = raspberrypi
+board = pico
+framework = arduino
+
+lib_deps =
+    ; Add libraries here
 ```
 
 ---
 
 ## Agents Used
 
-- `schematic-agent` - For schematic template setup
-- `pcb-agent` - For PCB template setup  
+- `schematic-agent` - For schematic setup and initial components
+- `pcb-agent` - For PCB initialization  
 - `firmware-agent` - For PlatformIO initialization (if requested)

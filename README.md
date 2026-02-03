@@ -2,18 +2,30 @@
 
 AI-powered agents for electronics engineering: schematics, PCB layout, firmware, and manufacturing.
 
-> Bring Antigravity-style agentic development to electronics engineering with KiCad and PlatformIO.
+> Bring AI-assisted development to electronics engineering with EasyEDA Pro and PlatformIO.
 
-**Status:** v0.1.0 - Early development. See [ROADMAP](docs/ROADMAP.md) for development plans.
+**Status:** v0.2.0-dev - EasyEDA Pro integration. See [ROADMAP](docs/ROADMAP.md) for development plans.
 
 ## Overview
 
 The Electronics Agent Kit provides specialized AI agents, skills, and workflows for:
 
-- **Schematic Design** - Circuit capture with KiCad
+- **Schematic Design** - Circuit capture with EasyEDA Pro
 - **PCB Layout** - Board design, routing, and DRC
 - **Firmware Development** - Embedded code with PlatformIO
-- **Manufacturing** - Gerber generation, BOM, assembly files
+- **Manufacturing** - Native JLCPCB integration for ordering
+
+## Why EasyEDA Pro?
+
+EasyEDA Pro provides the **complete programmatic API** that enables AI-assisted schematic generation:
+
+| Capability | EasyEDA Pro | Other Tools |
+|------------|-------------|-------------|
+| Create schematic components | **Full API** | Limited/None |
+| Draw wires programmatically | **Full API** | Limited/None |
+| Search LCSC component library | **Native** | Manual |
+| Order PCBs | **One-click JLCPCB** | Export + Upload |
+| SMT Assembly | **Native integration** | Manual BOM/CPL |
 
 ## Quick Start
 
@@ -22,6 +34,7 @@ The Electronics Agent Kit provides specialized AI agents, skills, and workflows 
 ```bash
 git clone https://github.com/o2scale/electronics-agent-kit.git
 cd electronics-agent-kit
+git checkout easyeda  # EasyEDA Pro branch
 ```
 
 ### 2. Copy to Your Project
@@ -32,15 +45,23 @@ Copy the `.agent` folder to your electronics project:
 cp -r .agent /path/to/your/project/
 ```
 
-### 3. Use with AI Coding Assistant
+### 3. Install EasyEDA Pro
 
-The agents will be available in AI coding assistants that support agent kits (OpenCode, Antigravity, etc.):
+Download from [easyeda.com/pro](https://easyeda.com/page/pro) (free).
+
+### 4. Use with AI Coding Assistant
+
+The agents will be available in AI coding assistants that support agent kits:
 
 ```
 User: Create a new ESP32 temperature sensor project
 
-Agent: I'll use schematic-agent to design the circuit and 
-       firmware-agent to set up the PlatformIO project...
+Agent: I'll use schematic-agent to design the circuit...
+       
+       Searching LCSC for ESP32-S3-WROOM...
+       Found C2913202 - placing component at (2000, 1500)
+       Adding decoupling capacitors...
+       Connecting power rails...
 ```
 
 ## What's Included
@@ -49,27 +70,26 @@ Agent: I'll use schematic-agent to design the circuit and
 
 | Agent | Purpose |
 |-------|---------|
-| `schematic-agent` | KiCad schematic design, component selection, ERC |
-| `pcb-agent` | PCB layout, routing, DRC, Gerber export |
+| `schematic-agent` | EasyEDA Pro schematic design, LCSC component selection, ERC |
+| `pcb-agent` | PCB layout, routing, DRC, JLCPCB manufacturing |
 | `firmware-agent` | PlatformIO, Arduino, ESP-IDF, STM32 |
-| `verification-agent` | DRC/ERC validation, quality assurance |
-| `bom-agent` | Bill of Materials, JLCPCB/LCSC optimization |
+| `verification-agent` | DRC/ERC validation, manufacturing prep |
+| `bom-agent` | Bill of Materials, LCSC/JLCPCB optimization |
 
 ### Skills
 
 | Skill | Purpose |
 |-------|---------|
-| `kicad-cli` | Complete kicad-cli command reference |
-| `kicad-file-format` | S-expression file format for .kicad_sch/.kicad_pcb |
+| `easyeda-api` | Complete EasyEDA Pro Extension API reference |
 | `platformio` | PlatformIO project setup, build, and debugging |
 
 ### Workflows
 
 | Workflow | Purpose |
 |----------|---------|
-| `/new-project` | Create new electronics project with KiCad + PlatformIO |
+| `/new-project` | Create new electronics project in EasyEDA Pro |
 | `/verify` | Run DRC/ERC validation on designs |
-| `/manufacture` | Generate Gerbers, BOM, and assembly files |
+| `/manufacture` | Order PCBs and assembly from JLCPCB |
 
 ## Architecture
 
@@ -78,57 +98,70 @@ electronics-agent-kit/
 └── .agent/
     ├── ARCHITECTURE.md           # Design philosophy and overview
     ├── agents/
-    │   ├── schematic-agent.md
-    │   ├── pcb-agent.md
-    │   ├── firmware-agent.md
-    │   ├── verification-agent.md
-    │   └── bom-agent.md
+    │   ├── schematic-agent.md    # EasyEDA Pro schematic design
+    │   ├── pcb-agent.md          # EasyEDA Pro PCB layout
+    │   ├── firmware-agent.md     # PlatformIO embedded dev
+    │   ├── verification-agent.md # DRC/ERC validation
+    │   └── bom-agent.md          # LCSC/JLCPCB BOM management
     ├── skills/
-    │   ├── kicad-cli/SKILL.md
-    │   ├── kicad-file-format/SKILL.md
-    │   └── platformio/SKILL.md
+    │   ├── easyeda-api/SKILL.md  # EasyEDA Pro API reference
+    │   └── platformio/SKILL.md   # PlatformIO reference
     └── workflows/
-        ├── new-project.md
-        ├── verify.md
-        └── manufacture.md
+        ├── new-project.md        # Create project
+        ├── verify.md             # Run verification
+        └── manufacture.md        # Order from JLCPCB
 ```
 
-## Current Status & Limitations
+## EasyEDA Pro API Highlights
 
-### What Works Now
-- **Verification** - DRC/ERC validation via kicad-cli
-- **Manufacturing** - Gerber, BOM, CPL generation
-- **Firmware** - PlatformIO project setup and development
-- **File Reading** - Parse and analyze existing schematics/PCBs
+### Programmatic Schematic Generation
 
-### Known Limitations
-- **Schematic Generation** - LLMs struggle with spatial/visual reasoning required for component placement and wire routing. We're developing a template-based approach.
-- **Complex PCB Modifications** - Direct file manipulation works for simple changes but risks corruption on complex boards.
+```typescript
+// Search LCSC for components
+const esp32 = await eda.lib_Device.search('ESP32-S3-WROOM');
 
-### Future Plans
-See [ROADMAP.md](docs/ROADMAP.md) for our development roadmap, including:
-- Protobuf API integration for safer PCB operations
-- Template-based schematic assembly
-- Potential KiCad upstream contributions
+// Place component
+const mcu = await eda.sch_PrimitiveComponent.create(
+  { libraryUuid: esp32[0].libraryUuid, uuid: esp32[0].uuid },
+  2000, 1500,    // x, y coordinates
+  undefined, 0,  // subpart, rotation
+  false,         // mirror
+  true, true     // addToBom, addToPcb
+);
 
-## Design Philosophy
+// Add power symbols
+await eda.sch_PrimitiveComponent.createNetFlag('Power', '3V3', 1500, 1000);
+await eda.sch_PrimitiveComponent.createNetFlag('Ground', 'GND', 1500, 2000);
 
-### Three-Layer Architecture
+// Draw wires
+await eda.sch_PrimitiveWire.create([1500, 1100, 1500, 1200], '3V3');
+```
 
-| Layer | Status | Use Case |
-|-------|--------|----------|
-| **kicad-cli** | Production | DRC/ERC, Gerber export, BOM, netlist, PDF |
-| **Protobuf API** | Experimental | PCB operations (80% coverage), schematic queries (20%) |
-| **File manipulation** | Careful | Reading files, simple modifications |
+### Native JLCPCB Integration
 
-We prioritize safe, reliable operations over experimental capabilities.
+```typescript
+// One-click ordering (via GUI)
+// File → Order PCB → Order at JLCPCB
 
-### JLCPCB Optimized
+// Or export for other fabs
+await eda.pcb_ManufactureData.exportGerber({...});
+await eda.pcb_ManufactureData.exportDrill({...});
+```
 
-The BOM agent understands JLCPCB's assembly service:
-- Basic parts (free assembly) vs Extended parts
-- LCSC part number integration
-- Proper BOM and CPL formatting
+## JLCPCB Cost Optimization
+
+The BOM agent optimizes for JLCPCB assembly costs:
+
+| Part Category | Assembly Fee | Strategy |
+|---------------|-------------|----------|
+| **Basic Parts** | FREE | Maximize usage |
+| **Extended Parts** | $3/type | Minimize unique parts |
+
+Common basic parts (free assembly):
+- 10k resistor 0402: `C25804`
+- 100nF capacitor 0402: `C1525`
+- 10µF capacitor 0805: `C15849`
+- AMS1117-3.3 LDO: `C126438`
 
 ## Example Usage
 
@@ -137,52 +170,70 @@ The BOM agent understands JLCPCB's assembly service:
 ```
 User: Create a new ESP32-S3 project with USB-C and an I2C sensor
 
-Agent: I'll create the project structure and initialize both hardware and firmware...
+Agent: Creating EasyEDA Pro project...
        
-       [Creates KiCad project with schematic template]
-       [Sets up PlatformIO with ESP32-S3 configuration]
-       [Adds USB-C connector and I2C interface to schematic]
+       1. Created project "ESP32-S3 Sensor"
+       2. Added schematic with:
+          - ESP32-S3-WROOM-1 (C2913202)
+          - USB-C connector (C2927038)
+          - I2C header with pull-ups
+          - 3.3V LDO power supply
+       3. All components have LCSC part numbers
+       
+       Ready for PCB layout!
 ```
 
 ### Run Verification
 
 ```
-User: Check my PCB for errors
+User: Check my design for errors
 
-Agent: Running DRC on your PCB...
+Agent: Running verification...
 
-       === DRC Results ===
-       Errors:   2
-       Warnings: 3
+       === ERC Results ===
+       Errors:   0
+       Warnings: 2
+
+       [WARN] Input pin R1.1 not driven (OK if intentional)
+       [WARN] Unused GPIO pins (normal for dev board)
        
-       [ERROR] Clearance violation at (45.2, 67.8): 0.08mm < 0.15mm
-       [ERROR] Unconnected net: VCC on U1.pin3
+       === BOM Verification ===
+       Components: 25
+       All have LCSC part numbers ✓
+       Basic parts: 20 (80%)
+       Extended parts: 5 (20%)
        
-       Would you like me to fix these issues?
+       Design is ready for manufacturing!
 ```
 
-### Generate Manufacturing Files
+### Order Manufacturing
 
 ```
-User: Generate files for JLCPCB
+User: Order from JLCPCB
 
-Agent: Generating manufacturing files...
+Agent: Preparing JLCPCB order...
 
-       Created:
-       - output/gerbers.zip (ready for upload)
-       - output/bom/jlcpcb_bom.csv
-       - output/assembly/jlcpcb_cpl.csv
+       Board: 50x40mm, 2-layer, 1.6mm
+       Components: 25 (20 basic, 5 extended)
        
-       Board: 50x40mm, 2-layer
-       Components: 23 (18 basic, 5 extended)
-       Estimated cost: ~$15 for 5 boards + assembly
+       Estimated cost (5 boards + assembly):
+       - PCB fabrication: $5
+       - SMT setup: $8
+       - Extended parts: $15
+       - Components: ~$12
+       - Shipping: ~$20
+       -----------------------
+       Total: ~$60
+       
+       Open EasyEDA Pro and click:
+       File → Order PCB → Order at JLCPCB
 ```
 
 ## Requirements
 
 ### For Hardware Design
-- [KiCad 8.x](https://www.kicad.org/) - Schematic and PCB editor
-- `kicad-cli` - Command-line interface (included with KiCad)
+- [EasyEDA Pro](https://easyeda.com/page/pro) - Free download
+- Internet connection (cloud-based projects)
 
 ### For Firmware Development
 - [PlatformIO](https://platformio.org/) - Embedded development platform
@@ -196,10 +247,10 @@ pip install platformio
 
 ## Supported Platforms
 
-### Hardware (KiCad)
-- Any KiCad 8.x project
-- 2-layer and 4-layer boards
-- JLCPCB/PCBWay manufacturing
+### Hardware (EasyEDA Pro)
+- 2-layer and multi-layer boards
+- Native JLCPCB manufacturing
+- LCSC component library (millions of parts)
 
 ### Firmware (PlatformIO)
 - **ESP32** - ESP32, ESP32-S3, ESP32-C3, ESP32-C6
@@ -207,14 +258,25 @@ pip install platformio
 - **RP2040** - Raspberry Pi Pico, Pico W
 - **AVR** - Arduino Uno, Nano, Mega
 
+## Branch Structure
+
+```
+main ────────────► Original v0.1.0 (general purpose)
+  │
+  └── kicad ─────► KiCad-focused implementation (archived)
+        │
+        └── easyeda ► EasyEDA Pro integration (active development)
+```
+
 ## Contributing
 
 Contributions welcome! Areas to expand:
 
-- [ ] Simulation agent (SPICE/ngspice)
-- [ ] Symbol/footprint library management
+- [ ] Template library (subcircuit patterns)
 - [ ] More workflow templates
+- [ ] Extension scaffolding for EasyEDA Pro
 - [ ] Additional MCU platform support
+- [ ] Simulation integration
 
 ## License
 
@@ -222,10 +284,11 @@ MIT License - see [LICENSE](LICENSE) for details.
 
 ## Related Projects
 
-- [KiCad](https://www.kicad.org/) - Open source EDA
+- [EasyEDA Pro](https://easyeda.com/page/pro) - Professional EDA with JLCPCB integration
+- [JLCPCB](https://jlcpcb.com/) - PCB manufacturing and assembly
+- [LCSC](https://lcsc.com/) - Electronic components
 - [PlatformIO](https://platformio.org/) - Embedded development platform
 - [OpenCode](https://opencode.ai/) - AI coding assistant
-- [Antigravity Kit](https://github.com/anthropics/antigravity-kit) - Agent kit template
 
 ---
 

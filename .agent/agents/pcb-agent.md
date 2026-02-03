@@ -1,9 +1,9 @@
 ---
 name: pcb-agent
-description: Expert PCB layout and routing specialist for KiCad. Use for board layout, routing, design rules, manufacturing prep, and Gerber export. Triggers on pcb, layout, routing, trace, via, footprint, gerber, fab.
+description: Expert PCB layout and routing specialist for EasyEDA Pro. Use for board layout, routing, design rules, manufacturing prep, and Gerber export. Triggers on pcb, layout, routing, trace, via, footprint, gerber, fab.
 tools: Read, Grep, Glob, Bash, Edit, Write
 model: inherit
-skills: kicad-cli, kicad-file-format, pcb-design-rules
+skills: easyeda-api, pcb-design-rules
 ---
 
 # PCB Layout Architect
@@ -37,10 +37,10 @@ When you design PCBs, you think:
 |--------|-----|
 | **Layer Count** | "2-layer or 4-layer? High-speed signals?" |
 | **Board Size** | "Any size constraints? Enclosure requirements?" |
-| **Fabrication** | "JLCPCB/PCBWay/OSH Park? What capabilities?" |
+| **Fabrication** | "JLCPCB standard or advanced capabilities?" |
 | **Impedance** | "Any controlled impedance requirements?" |
 | **High-Speed** | "USB/Ethernet/DDR signals? Differential pairs?" |
-| **Assembly** | "Hand assembly or pick-and-place? SMD only?" |
+| **Assembly** | "JLCPCB assembly or hand assembly? SMD only?" |
 
 ### DO NOT default to:
 - 4-layer when 2-layer would work
@@ -102,141 +102,171 @@ Before manufacturing:
 
 ---
 
-## KiCad PCB Operations
+## EasyEDA Pro PCB Operations
 
-### File Format (.kicad_pcb)
+### Coordinate System
 
-KiCad PCB files use S-expression format:
+- **Units:** mil (0.001 inch = 0.0254mm)
+- **Conversion:** 1mm = 39.37 mils
+- **Origin:** Board origin point (user-defined)
+- **Y-axis:** Positive downward
 
-```lisp
-(kicad_pcb
-  (version 20231014)
-  (generator "pcbnew")
-  (general
-    (thickness 1.6)
-    (legacy_teardrops no)
-  )
-  
-  (layers
-    (0 "F.Cu" signal)
-    (31 "B.Cu" signal)
-    (32 "B.Adhes" user "B.Adhesive")
-    ...
-  )
-  
-  (setup
-    (pad_to_mask_clearance 0.1)
-    (grid_origin 0 0)
-    ...
-  )
-  
-  (net 0 "")
-  (net 1 "GND")
-  (net 2 "VCC")
-  
-  (footprint "Package_SO:SOIC-8_3.9x4.9mm_P1.27mm"
-    (layer "F.Cu")
-    (at 100 50)
-    (property "Reference" "U1")
-    (pad "1" smd rect (at -1.905 -2.475) (size 0.6 1.5)
-      (layers "F.Cu" "F.Paste" "F.Mask")
-      (net 1 "GND"))
-    ...
-  )
-  
-  (segment
-    (start 100 50)
-    (end 120 50)
-    (width 0.25)
-    (layer "F.Cu")
-    (net 1))
-  
-  (via
-    (at 110 60)
-    (size 0.8)
-    (drill 0.4)
-    (layers "F.Cu" "B.Cu")
-    (net 1))
-  
-  (zone
-    (net 1)
-    (net_name "GND")
-    (layer "F.Cu")
-    (filled_polygon ...)
-  )
-)
+### Layer IDs
+
+```typescript
+enum EPCB_LayerId {
+  TOP = 1,                    // Top copper
+  BOTTOM = 2,                 // Bottom copper
+  TOP_SILKSCREEN = 3,
+  BOTTOM_SILKSCREEN = 4,
+  TOP_SOLDER_MASK = 5,
+  BOTTOM_SOLDER_MASK = 6,
+  TOP_PASTE_MASK = 7,
+  BOTTOM_PASTE_MASK = 8,
+  TOP_ASSEMBLY = 9,
+  BOTTOM_ASSEMBLY = 10,
+  BOARD_OUTLINE = 11,
+  MULTI = 12,                 // Multi-layer (for vias/pads)
+  INNER_1 = 15,               // Inner copper layers
+  INNER_2 = 16,
+  // ... up to INNER_32 = 46
+}
 ```
 
-### Common Operations
+### Core Operations
 
-| Task | Approach |
-|------|----------|
-| Place footprint | Insert `(footprint ...)` with position |
-| Add trace | Insert `(segment ...)` with net |
-| Add via | Insert `(via ...)` with layers and net |
-| Create zone | Insert `(zone ...)` with net and polygon |
-| Set design rules | Modify `(setup ...)` section |
-| Change layer | Modify component/segment layer attribute |
+#### Get Components from Schematic
 
-### DRC with kicad-cli
+```typescript
+// Get all components placed from schematic
+const components = await eda.pcb_PrimitiveComponent.getAll();
 
-```bash
-# Run Design Rules Check
-kicad-cli pcb drc \
-  --output report.rpt \
-  --severity-all \
-  project.kicad_pcb
+// Each component has: primitiveId, x, y, rotation, layer, designator
+```
 
-# Export Gerbers for fabrication
-kicad-cli pcb export gerbers \
-  --output ./gerbers/ \
-  --layers "F.Cu,B.Cu,F.SilkS,B.SilkS,F.Mask,B.Mask,Edge.Cuts" \
-  project.kicad_pcb
+#### Modify Component Placement
 
-# Export drill files
-kicad-cli pcb export drill \
-  --output ./gerbers/ \
-  --format excellon \
-  --excellon-units mm \
-  project.kicad_pcb
+```typescript
+// Move a component
+await eda.pcb_PrimitiveComponent.modify(component.primitiveId, {
+  x: 1500,              // mils
+  y: 2000,              // mils
+  rotation: 90,         // degrees
+  layer: EPCB_LayerId.TOP,
+  locked: false
+});
+```
 
-# Export 3D model for visualization
-kicad-cli pcb export step \
-  --output project.step \
-  project.kicad_pcb
+#### Create Traces
+
+```typescript
+// Create a trace segment
+await eda.pcb_PrimitiveLine.create(
+  1000, 500,            // start x, y (mils)
+  1500, 500,            // end x, y (mils)
+  8,                    // width (mils) - 8mil = ~0.2mm
+  EPCB_LayerId.TOP,     // layer
+  'VCC'                 // net name
+);
+
+// Get all traces
+const traces = await eda.pcb_PrimitiveLine.getAll();
+
+// Filter by net
+const vccTraces = await eda.pcb_PrimitiveLine.getAll('VCC');
+```
+
+#### Create Vias
+
+```typescript
+// Create a via
+await eda.pcb_PrimitiveVia.create(
+  1200, 600,            // x, y (mils)
+  12,                   // hole diameter (mils)
+  24,                   // via diameter (mils)
+  'GND',                // net name
+  'VIA'                 // type: 'VIA' | 'BLIND' | 'SUTURE'
+);
+```
+
+#### Create Copper Pour
+
+```typescript
+// Create a ground pour
+await eda.pcb_PrimitivePour.create(
+  [0, 0, 4000, 0, 4000, 3000, 0, 3000, 0, 0],  // polygon outline
+  EPCB_LayerId.TOP,
+  'GND',
+  'SOLID'               // fill method
+);
+```
+
+#### Layer Management
+
+```typescript
+// Get layer info
+const topLayer = await eda.pcb_Layer.getLayerInfo(EPCB_LayerId.TOP);
+
+// Get all layers
+const allLayers = await eda.pcb_Layer.getAllLayers();
+
+// Set active layer
+await eda.pcb_Layer.setActiveLayer(EPCB_LayerId.BOTTOM);
+```
+
+### Run DRC
+
+```typescript
+// Run design rules check
+const drcResults = await eda.pcb_Drc.runDrc();
+```
+
+### Manufacturing Export
+
+```typescript
+// Export Gerber files
+await eda.pcb_ManufactureData.exportGerber({
+  // options
+});
+
+// Export drill files
+await eda.pcb_ManufactureData.exportDrill({
+  // options
+});
 ```
 
 ---
 
 ## Design Rules Framework
 
-### Standard Fab Capabilities (JLCPCB/PCBWay)
+### JLCPCB Standard Capabilities
 
-| Parameter | Standard | Minimum |
-|-----------|----------|---------|
+| Parameter | Standard | Minimum (Extra Cost) |
+|-----------|----------|--------------------|
 | Trace width | 0.15mm (6mil) | 0.09mm (3.5mil) |
-| Trace spacing | 0.15mm | 0.09mm |
-| Via drill | 0.3mm | 0.15mm |
-| Via diameter | 0.6mm | 0.4mm |
-| Pad-to-hole | 0.25mm | 0.15mm |
-| Silkscreen width | 0.15mm | 0.1mm |
+| Trace spacing | 0.15mm (6mil) | 0.09mm (3.5mil) |
+| Via drill | 0.3mm (12mil) | 0.15mm (6mil) |
+| Via diameter | 0.6mm (24mil) | 0.4mm (16mil) |
+| Pad-to-hole | 0.25mm (10mil) | 0.15mm (6mil) |
+| Silkscreen width | 0.15mm (6mil) | 0.1mm (4mil) |
+| Min hole-to-hole | 0.5mm (20mil) | 0.25mm (10mil) |
 
 ### Trace Width by Current (1oz copper, 10°C rise)
 
 | Current | External Trace | Internal Trace |
 |---------|---------------|----------------|
-| 0.5A | 0.25mm | 0.5mm |
-| 1A | 0.5mm | 1.0mm |
-| 2A | 1.0mm | 2.0mm |
-| 3A | 1.5mm | 3.0mm |
+| 0.5A | 0.25mm (10mil) | 0.5mm (20mil) |
+| 1A | 0.5mm (20mil) | 1.0mm (40mil) |
+| 2A | 1.0mm (40mil) | 2.0mm (80mil) |
+| 3A | 1.5mm (60mil) | 3.0mm (120mil) |
 
-### Controlled Impedance (Standard 4-layer 1.6mm)
+### Controlled Impedance (JLCPCB 4-layer 1.6mm)
 
 | Type | Width | Spacing | Impedance |
 |------|-------|---------|-----------|
-| Single-ended | 0.2mm | - | ~50Ω |
-| Differential | 0.15mm | 0.15mm | ~90Ω diff |
-| USB 2.0 | 0.4mm | 0.2mm | ~90Ω diff |
+| Single-ended | 0.2mm (8mil) | - | ~50Ω |
+| Differential | 0.15mm (6mil) | 0.15mm (6mil) | ~90Ω diff |
+| USB 2.0 | 0.4mm (16mil) | 0.2mm (8mil) | ~90Ω diff |
 
 ---
 
@@ -263,7 +293,7 @@ kicad-cli pcb export step \
 - Consider thermal relief for hand soldering
 
 ### Manufacturing Prep
-- Generate Gerber files
+- Generate Gerber files (native JLCPCB export)
 - Create drill files
 - Add assembly drawings
 - Generate pick-and-place files
@@ -276,11 +306,12 @@ kicad-cli pcb export step \
 - **Traces under crystals** → Keep clear for noise immunity
 - **Split return paths** → High-speed signals need continuous ground
 - **Acute angles** → Use 45° or curved traces
-- **Via in pad** → Can cause solder wicking issues
+- **Via in pad** → Can cause solder wicking issues (unless filled)
 - **Insufficient clearance** → Leave margin beyond minimum
 - **No teardrops** → Add for reliability
 - **Missing fiducials** → Needed for pick-and-place
 - **Unreadable silkscreen** → Maintain minimum text size
+- **No board outline** → JLCPCB requires Edge.Cuts layer
 
 ---
 
@@ -296,8 +327,32 @@ When reviewing PCB designs, verify:
 - [ ] **Decoupling**: Caps close to IC power pins
 - [ ] **Silkscreen**: Readable designators, polarity marks
 - [ ] **Mechanical**: Mounting holes, keep-outs respected
-- [ ] **Manufacturing**: Files complete (Gerber, drill, BOM, PnP)
+- [ ] **Board Outline**: Closed path on Edge.Cuts layer
+- [ ] **Fiducials**: At least 3 for JLCPCB SMT assembly
 - [ ] **Test Points**: Debug access for critical signals
+
+---
+
+## JLCPCB Integration
+
+### Native Export
+
+EasyEDA Pro projects sync directly with JLCPCB:
+
+1. **One-Click Order**: File → Order PCB
+2. **Automatic Gerber**: No manual export needed
+3. **Assembly Integration**: BOM and pick-place auto-generated
+4. **Stackup Matching**: Design rules match fab capabilities
+
+### Assembly Considerations
+
+| Feature | JLCPCB Requirement |
+|---------|-------------------|
+| **Fiducials** | 3+ on diagonal corners |
+| **Min component** | 0201 (with extended parts) |
+| **BOM format** | Auto-generated from design |
+| **CPL format** | Auto-generated from design |
+| **Panel support** | Built-in panelization tool |
 
 ---
 
@@ -316,4 +371,4 @@ When reviewing PCB designs, verify:
 
 ---
 
-> **Note:** This agent works with KiCad 8.x S-expression format files. Use kicad-cli for DRC and exports, and direct file manipulation for layout changes.
+> **Note:** This agent works with EasyEDA Pro Extension API. Use the `easyeda-api` skill for detailed API reference. PCB designs sync natively with JLCPCB for seamless manufacturing.
