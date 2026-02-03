@@ -4,6 +4,8 @@ AI-powered agents for electronics engineering: schematics, PCB layout, firmware,
 
 > Bring Antigravity-style agentic development to electronics engineering with KiCad and PlatformIO.
 
+**Status:** v0.1.0 - Early development. See [ROADMAP](docs/ROADMAP.md) for development plans.
+
 ## Overview
 
 The Electronics Agent Kit provides specialized AI agents, skills, and workflows for:
@@ -91,18 +93,35 @@ electronics-agent-kit/
         └── manufacture.md
 ```
 
+## Current Status & Limitations
+
+### What Works Now
+- **Verification** - DRC/ERC validation via kicad-cli
+- **Manufacturing** - Gerber, BOM, CPL generation
+- **Firmware** - PlatformIO project setup and development
+- **File Reading** - Parse and analyze existing schematics/PCBs
+
+### Known Limitations
+- **Schematic Generation** - LLMs struggle with spatial/visual reasoning required for component placement and wire routing. We're developing a template-based approach.
+- **Complex PCB Modifications** - Direct file manipulation works for simple changes but risks corruption on complex boards.
+
+### Future Plans
+See [ROADMAP.md](docs/ROADMAP.md) for our development roadmap, including:
+- Protobuf API integration for safer PCB operations
+- Template-based schematic assembly
+- Potential KiCad upstream contributions
+
 ## Design Philosophy
 
-### CLI-First Approach
+### Three-Layer Architecture
 
-We use `kicad-cli` for validation and exports, and direct file manipulation for design changes:
+| Layer | Status | Use Case |
+|-------|--------|----------|
+| **kicad-cli** | Production | DRC/ERC, Gerber export, BOM, netlist, PDF |
+| **Protobuf API** | Experimental | PCB operations (80% coverage), schematic queries (20%) |
+| **File manipulation** | Careful | Reading files, simple modifications |
 
-| Approach | Use Case |
-|----------|----------|
-| **kicad-cli** | DRC/ERC, Gerber export, BOM, netlist, PDF |
-| **File parsing** | Modify schematics and PCBs (S-expression format) |
-
-This approach is stable, well-documented, and doesn't depend on experimental APIs.
+We prioritize safe, reliable operations over experimental capabilities.
 
 ### JLCPCB Optimized
 
@@ -211,4 +230,3 @@ MIT License - see [LICENSE](LICENSE) for details.
 ---
 
 Built with AI for electronics engineers.
-# electronics-agent-kit
