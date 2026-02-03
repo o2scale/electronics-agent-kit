@@ -1,0 +1,28 @@
+{
+  "name": "electronics-agent-kit-extension",
+  "version": "0.1.0",
+  "description": "EasyEDA Pro extension for AI-powered electronics design",
+  "main": "dist/index.js",
+  "scripts": {
+    "build": "tsc",
+    "watch": "tsc -w",
+    "clean": "rm -rf dist",
+    "dev": "tsc -w"
+  },
+  "keywords": [
+    "easyeda",
+    "electronics",
+    "pcb",
+    "schematic",
+    "ai"
+  ],
+  "author": "o2scale",
+  "license": "MIT",
+  "devDependencies": {
+    "@jlceda/pro-api-types": "^0.0.7",
+    "typescript": "^5.3.0"
+  },
+  "peerDependencies": {
+    "@jlceda/pro-api-types": "^0.0.7"
+  }
+}

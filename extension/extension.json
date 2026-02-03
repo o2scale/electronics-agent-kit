@@ -1,0 +1,63 @@
+{
+  "name": "electronics-agent-kit",
+  "displayName": "Electronics Agent Kit",
+  "version": "0.1.0",
+  "description": "AI-powered electronics design assistant for EasyEDA Pro",
+  "author": "o2scale",
+  "main": "dist/index.js",
+  "icon": "icon.png",
+  "engines": {
+    "easyeda-pro": ">=2.2.0"
+  },
+  "categories": [
+    "Design Automation",
+    "Productivity"
+  ],
+  "activationEvents": [
+    "onStartupFinished"
+  ],
+  "contributes": {
+    "commands": [
+      {
+        "command": "eak.placeComponent",
+        "title": "EAK: Place Component by LCSC"
+      },
+      {
+        "command": "eak.placeWire",
+        "title": "EAK: Place Wire"
+      },
+      {
+        "command": "eak.placePowerSymbol",
+        "title": "EAK: Place Power/Ground Symbol"
+      },
+      {
+        "command": "eak.runERC",
+        "title": "EAK: Run ERC Check"
+      },
+      {
+        "command": "eak.runDRC",
+        "title": "EAK: Run DRC Check"
+      },
+      {
+        "command": "eak.exportBOM",
+        "title": "EAK: Export BOM"
+      },
+      {
+        "command": "eak.showStatus",
+        "title": "EAK: Show Extension Status"
+      }
+    ],
+    "menus": {
+      "editor/context": [
+        {
+          "command": "eak.placeComponent",
+          "group": "eak"
+        },
+        {
+          "command": "eak.placePowerSymbol",
+          "group": "eak"
+        }
+      ]
+    }
+  }
+}
